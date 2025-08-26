@@ -1,0 +1,49 @@
+from include.loadManager.base_loader import BaseLoader
+#from logging import Logger
+import gzip
+import pandas as pd
+import sqlite3
+
+class ChemblLoad(BaseLoader):
+    def __init__(self, logger=None):
+        super().__init__(logger)
+    def load(self, dst, pg_hook, data_name, table_name, header=0):
+        self._logger.info(f"Starting load of {data_name} to {table_name} table")
+        
+        self._logger.info("Reading data in")
+        con = sqlite3.connect(dst)
+        cursor = con.cursor()
+        
+        query = """WITH ranked_activity AS (SELECT MD.chembl_id, CS.standard_inchi, CS.standard_inchi_key, CS.canonical_smiles, CR.compound_key, AC.molregno, AC.type AS standard_type, AC.action_type, AC.standard_relation, AC.standard_value, AC.standard_units, AC.pchembl_value, AC.activity_comment, 
+                                            AY.chembl_id AS assay_chembl_id,  AY.description AS assay_description, BO.label AS bao_label, AY.assay_organism,
+                                            TD.chembl_id as target_chembl_id, TD.organism AS target_organism, TD.target_type, DOC.chembl_id AS document_chembl_id, SRC.src_description AS source_description
+                                        FROM activities AS AC
+                                        INNER JOIN assays AS AY
+                                          ON AC.assay_id = AY.assay_id
+                                        INNER JOIN bioassay_ontology AS BO
+                                            ON AY.bao_format = BO.bao_id
+                                        INNER JOIN target_dictionary AS TD 
+                                            ON AY.tid = TD.tid
+                                        INNER JOIN docs AS DOC
+                                            ON DOC.doc_id = AC.doc_id
+                                        INNER JOIN source as SRC
+                                            ON SRC.src_id = DOC.src_id
+                                        INNER JOIN compound_records AS CR
+                                            ON AC.record_id = CR.record_id
+                                        LEFT JOIN compound_structures AS CS
+                                            ON AC.molregno = CS.molregno
+                                        INNER JOIN molecule_dictionary AS MD
+                                            ON MD.molregno = AC.molregno
+                                        WHERE td.organism = 'Homo sapiens'
+                                        AND AY.confidence_score > 7
+                                        AND AC.pchembl_value > 6.5)
+
+                    SELECT * FROM ranked_activity;"""
+
+        #query = """SELECT DISTINCT assay_type, assay_desc FROM assay_type"""
+        
+        df = pd.read_sql_query(query, con)
+        self._logger.info('Loading data into table')
+        df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), if_exists='replace', index=False, chunksize=1000)
+        con.close()
+        self._logger.info('LOAD SUCCESSFUL')

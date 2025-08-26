@@ -1,0 +1,343 @@
+---
+name: etl-pipeline steps
+staging_dir: /usr/local/airflow/staging_input/
+steps:
+  hgnc:
+    plugin:
+      module: hgnc_plugin
+      name: HGNCPlugin
+    extract_type: http_download
+    source: https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt
+    destination: hgnc_complete_set.txt
+  intact_alzheimer:
+    plugin:
+      module: intact_alzheimers_plugin
+      name: IntactAlzheimersPlugin
+    extract_type: http_download
+    source: https://ftp.ebi.ac.uk/pub/databases/intact/current/psimitab/datasets/Alzheimers.txt
+    destination: intact_alzheimers.txt
+  seattle_ad:
+    plugin:
+      module: seattle_ad_plugin
+      name: SeattleADPlugin
+    extract_type: http_download
+    load_type: anndata_load
+    source: https://datasets.cellxgene.cziscience.com/c32964d2-3339-441f-8e56-7177234c7876.h5ad
+    destination: seattle_mtg.h5ad
+    table_name: seattle_expression_raw
+  scread:
+    plugin:
+      module: ssread_plugin
+      name: ssReadPlugin
+    extract_type: http_download
+    source: https://github.com/OSU-BMBL/scread-protocol/raw/master/overlapping_genes/scread_db.rdata
+    destination: scread.rdata
+  dgidb_interaction:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: hhtp_download
+    source: https://dgidb.org/data/latest/interactions.tsv
+    load_type: table_load
+    destination: dgidb_interactions.tsv
+    table_name: drug_gene_interactions_raw
+  dgidb_categories:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: http_download
+    source: https://dgidb.org/data/latest/categories.tsv
+    load_type: table_load
+    destination: dgidb_categories.tsv
+    table_name: gene_dgidb_categories_raw
+  mgi_mapping:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: hhtp_download
+    source: https://www.informatics.jax.org/downloads/reports/HMD_HumanPhenotype.rpt
+    load_type: table_load
+    destination: mouse_to_human.rpt
+    table_name: mouse_to_human_raw
+  mgi_phenotype:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: hhtp_download
+    source: https://www.informatics.jax.org/downloads/reports/VOC_MammalianPhenotype.rpt
+    load_type: table_load
+    destination: mouse_phenotype.rpt
+    table_name: mouse_phenotype_raw
+  mgi_genotype:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: hhtp_download
+    source: https://www.informatics.jax.org/downloads/reports/MGI_PhenoGenoMP.rpt
+    load_type: table_load
+    destination: mouse_genotype.rpt
+    table_name: mouse_genotype_raw
+  clinvar_variants:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: hhtp_download
+    source: https://www.informatics.jax.org/downloads/reports/HMD_HumanPhenotype.rpt
+    load_type: table_load
+    destination: clinvar_variants.txt.gz
+    table_name: human_variant_raw
+  gtex_isoforms:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: hhtp_download
+    source: https://www.informatics.jax.org/downloads/reports/HMD_HumanPhenotype.rpt
+    load_type: isoform_load
+    destination: isoform_expression.txt.gz
+    table_name: isoform_expression_raw
+  chembl:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: hhtp_download
+    source: https://www.informatics.jax.org/downloads/reports/HMD_HumanPhenotype.rpt
+    load_type: chembl_load
+    destination: chembl_35/chembl_35_sqlite/chembl_35.db
+    table_name: bioactivities_raw
+  chembl to uniprot mapping:
+    plugin:
+      module: dgidb_plugin
+      name: DGIdbPlugin
+    extract_type: hhtp_download
+    source: https://www.informatics.jax.org/downloads/reports/HMD_HumanPhenotype.rpt
+    load_type: table_load
+    destination: chembl_uniprot_mapping.txt 
+    table_name: chembl_uniprot_mapping_raw
+  chembl compound properties:
+    extract_type: hhtp_download
+    source: https://www.informatics.jax.org/downloads/reports/HMD_HumanPhenotype.rpt
+    load_type: compound_load
+    destination: /chembl_35/chembl_35_sqlite/chembl_35.db
+    table_name: chembl_compound_property_raw
+  biomarker information:
+    plugin:
+      module: seattle_ad_plugin
+      name: SeattleADPlugin
+    extract_type: http_download
+    load_type: table_load
+    source: https://datasets.cellxgene.cziscience.com/c32964d2-3339-441f-8e56-7177234c7876.h5ad
+    destination: biomarker_information.txt
+    table_name: biomarker_information_raw
+  GWAS:
+    plugin:
+      module: seattle_ad_plugin
+      name: SeattleADPlugin
+    extract_type: http_download
+    load_type: table_load
+    source: https://datasets.cellxgene.cziscience.com/c32964d2-3339-441f-8e56-7177234c7876.h5ad
+    destination: gwas.tsv
+    table_name: gwas_raw
+  disease mapping:
+    plugin:
+      module: seattle_ad_plugin
+      name: SeattleADPlugin
+    extract_type: http_download
+    load_type: owl_load
+    source: https://datasets.cellxgene.cziscience.com/c32964d2-3339-441f-8e56-7177234c7876.h5ad
+    destination: efo.owl
+    table_name: efo_raw
+  HPA tissue:
+    plugin:
+      module: seattle_ad_plugin
+      name: SeattleADPlugin
+    extract_type: http_download
+    load_type: table_load
+    source: https://datasets.cellxgene.cziscience.com/c32964d2-3339-441f-8e56-7177234c7876.h5ad
+    destination: hpa_tissue.tsv.zip
+    table_name: hpa_tissue_raw
+  domain drugEBIlity:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://ftp.ebi.ac.uk/pub/databases/chembl/DrugEBIlity/current/domain_drugebility.txt.gz
+    destination: domain_drugebility.txt.gz
+    table_name: domain_drugebility_raw
+  intact_neurodegeneration:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://ftp.ebi.ac.uk/pub/databases/intact/current/psimitab/datasets/Neurodegeneration.zip
+    destination: ppi_neurodegeneration.zip
+    table_name: ppi_neurodegeneration_raw
+  intact:
+      extract_type: http_extract
+      load_type: table_load
+      source: https://ftp.ebi.ac.uk/pub/databases/intact/current/psimitab/intact.txt
+      destination: intact.txt
+      table_name: ppi_raw
+  PDB:
+    extract_type: pdb_extract
+    load_type: pdb_load
+    source: /usr/local/airflow/db/PDB/data/structures/divided/mmCIF
+    destination: pdb_files
+    table_name: structure_raw
+  OpenTargets data type scores:
+    extract_type: directory_extract
+    load_type: ot_load
+    source: http://ftp.ebi.ac.uk/pub/databases/opentargets/platform/25.03/output/association_by_datatype_direct
+    destination: open_targets
+    table_name: ot_association_raw
+  OpenTargets overall scores:
+    extract_type: directory_extract
+    load_type: ot_load
+    source: http://ftp.ebi.ac.uk/pub/databases/opentargets/platform/25.03/output/association_overall_direct
+    destination: open_targets_overall
+    table_name: ot_association_overall_raw
+  OpenTargets diseases:
+    extract_type: directory_extract
+    load_type: ot_load
+    source: http://ftp.ebi.ac.uk/pub/databases/opentargets/platform/25.03/output/disease
+    destination: ot_disease
+    table_name: ot_disease_raw
+  reactome pathway:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://reactome.org/download/current/UniProt2Reactome_All_Levels.txt
+    destination: uniprot2reactome_pathways.txt
+    table_name: pathway_raw
+  reactome reaction:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://reactome.org/download/current/UniProt2ReactomeReactions.txt
+    destination: uniprot2reactome_reactions.txt
+    table_name: reaction_raw
+  reactome pathway hierarchies:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://reactome.org/download/current/ReactomePathwaysRelation.txt
+    destination: reactomeHierarchies.txt
+    table_name: pathway_hierarchy_raw
+  fpocket:
+    extract_type: fpocket_extract
+    load_type: fpocket_load
+    source: /usr/local/airflow/staging_input/staging_input/pdb_files
+    destination: fpocket
+    table_name: pocket_druggability_raw
+  BindingDB:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://bindingdb.org/rwd/bind/downloads/BindingDB_All_202505_tsv.zip
+    destination: bindingdb.zip
+    table_name: bindingdb_raw
+  drugEbility:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://ftp.ebi.ac.uk/pub/databases/chembl/DrugEBIlity/current/domain_drugebility.txt.gz
+    destination: domain_drugebility.txt.gz
+    table_name: domain_drugebility_raw
+  UniProt:
+    extract_type: gunzip_extract
+    load_type: uniprot_load
+    source: https://rest.uniprot.org/uniprotkb/stream?compressed=true&format=json&query=%28reviewed%3Atrue%29+AND+%28model_organism%3A9606%29
+    destination: uniprot.tsv.gz
+    table_name: uniprot_raw
+  AlphaFold:
+    extract_type: alphafold_extract
+    load_type: alphafold_load
+    source: https://ftp.ebi.ac.uk/pub/databases/alphafold/latest/UP000005640_9606_HUMAN_v4.tar
+    destination: alphafold.tar
+    table_name: structure_raw
+  ChemicalProbes:
+    extract_type: probes_extract
+    load_type: table_load
+    source: https://www.chemicalprobes.org/api/probes/tsv  
+    destination: chemical_probes.tsv
+    table_name: chemical_probe_raw
+  Probes & Drugs:
+    extract_type: http_extract
+    load_type: probesdrugs_load
+    source: https://www.probes-drugs.org/media/download/dump/pd_01_2025_sqlite.zip
+    destination: probes_drugs.sqlite.zip
+    table_name: probe_drug_raw
+  SureChEMBL:
+    extract_type: http_extract
+    load_type: parquet_load
+    source: https://ftp.ebi.ac.uk/pub/databases/chembl/SureChEMBL/bulk_data/2025-05-15/patent_compound_map.parquet
+    destination: patents.parquet
+    table_name: patent_raw 
+  PubChem genes:
+    extract_type: gunzip_extract
+    load_type: parquet_load
+    source: https://ftp.ncbi.nlm.nih.gov/pubchem/RDF/gene/pc_gene.ttl.gz
+    destination: pc_gene.ttl
+    table_name: patent_raw
+  PubChem patents:
+    extract_type: files_extract
+    load_type: ttl_load
+    source: https://ftp.ncbi.nlm.nih.gov/pubchem/RDF/patent/pc_patent2isdiscussedby_
+    destination: patents
+    table_name: patent_raw
+  PubChem synonyms:
+    extract_type: files_extract
+    load_type: parquet_load
+    source: https://ftp.ncbi.nlm.nih.gov/pubchem/RDF/synonym/pc_synonym2compound_
+    destination: patent_synonyms
+    table_name: patent_raw
+  SeattleAD MTG:
+      extract_type: http_extract
+      load_type: anndata_load
+      source: https://datasets.cellxgene.cziscience.com/acb10a56-c8b2-4ed9-87c6-15f7215243dd.h5ad
+      destination: seattle_mtg.h5ad
+      table_name: mtg_expression_raw
+  SeattleAD DLPFC:
+      extract_type: http_extract
+      load_type: anndata_load
+      source: https://datasets.cellxgene.cziscience.com/e6e49198-b1b0-4720-8ecd-b39fd3ad4db8.h5ad
+      destination: seattle_dlpfc.h5ad
+      table_name: dlpfc_expression_raw
+  SeattleAD MTG L2/3IT:
+      extract_type: http_extract
+      load_type: anndatachunk_load
+      source: https://datasets.cellxgene.cziscience.com/349660e3-42c1-455f-bb63-52b6b5cb835b.h5ad
+      destination: seattle_mtg_L2_3_IT.h5ad
+      table_name: mtg_expression_raw
+  SeattleAD MTG L5 IT:
+      extract_type: http_extract
+      load_type: anndatachunk_load
+      source: https://datasets.cellxgene.cziscience.com/c8b1b098-69fd-4e84-a691-27be801ac217.h5ad
+      destination: seattle_mtg_L5_IT.h5ad
+      table_name: mtg_expression_raw
+  SeattleAD MTG donors:
+      extract_type: directory_extract
+      load_type: anndatadonor_load
+      source: https://sea-ad-single-cell-profiling.s3.amazonaws.com/index.html#MTG/RNAseq/donor_objects/
+      destination: seattle_mtg_donors
+      table_name: mtg_expression_raw
+  SeattleAD DLPFC donors:
+      extract_type: aws_extract
+      load_type: anndatadir_load
+      source: sea-ad-single-cell-profiling
+      destination: seattle_dlpfc_donors
+      table_name: expression_dlpfc_raw
+  SeattleAD Metadata:
+      extract_type: http_extract
+      load_type: excel_load
+      source: https://brainmapportal-live-4cc80a57cd6e400d854-f7fdcae.divio-media.net/filer_public/b4/c7/b4c727e1-ede1-4c61-b2ee-bf1ae4a3ef68/sea-ad_cohort_donor_metadata_072524.xlsx
+      destination: seattle_metadata.xlsx
+      table_name: expression_metadata_raw
+  HPA cell line:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://www.proteinatlas.org/download/tsv/rna_celline.tsv.zip
+    destination: hpa_celline.tsv.zip
+    table_name: celline_raw
+  HPA cell line metadata:
+    extract_type: http_extract
+    load_type: table_load
+    source: https://www.proteinatlas.org/download/tsv/rna_cell_lines.tsv.zip
+    destination: hpa_celline_metadata.tsv.zip
+    table_name: celline_metadata_raw
+  crossrefs:
+    extract_type: crossref_extract
+    source: /usr/local/airflow/staging_input/staging_input/uniprot.tsv.gz
+    load_type: compound_load
+    destination: /chembl_35/chembl_35_sqlite/chembl_35.db
+    table_name: chembl_compound_property_raw
