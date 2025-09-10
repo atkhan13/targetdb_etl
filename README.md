@@ -1,21 +1,118 @@
-Overview
-========
+# TargetDB ELT Pipeline
 
-Welcome to Astronomer! This project was generated after you ran 'astro dev init' using the Astronomer CLI. This readme describes the contents of the project, as well as how to run Apache Airflow on your local machine.
+Welcome to the ELT Pipeline for TargetDB! TargetDB is a tool to quickly query multiple publicly available databases and provide an integrated view of the information available about potential targets. This project executes the ELT pipeline for TargetDB which helps extract, load, and transform the publicly avaialable datasets that are leveraged by TargetDB. This project was generated using the Astronomer CLI, and relies on Apache Airflow to help schedule and monitor the workflow. This README describes the contents of the project, as well as how to run this project on your local machine.
 
-Project Contents
-================
+## Table of Contents
+- [Installation](#installation)
+- [Usage](#usage)
+- [Project Contents](#project-contents)
+- [Configuring ELT Steps](#configuring-elt-steps)
+- [Contributing](#contributing)
+- [License](#license)
 
-Your Astro project contains the following files and folders:
+## Installation
+(1) Install the Astronomer CLI
 
-- dags: This folder contains the Python files for your Airflow DAGs. By default, this directory includes one example DAG:
-    - `example_astronauts`: This DAG shows a simple ETL pipeline example that queries the list of astronauts currently in space from the Open Notify API and prints a statement for each astronaut. The DAG uses the TaskFlow API to define tasks in Python, and dynamic task mapping to dynamically print a statement for each astronaut. For more on how this DAG works, see our [Getting started tutorial](https://www.astronomer.io/docs/learn/get-started-with-airflow).
-- Dockerfile: This file contains a versioned Astro Runtime Docker image that provides a differentiated Airflow experience. If you want to execute other commands or overrides at runtime, specify them here.
-- include: This folder contains any additional files that you want to include as part of your project. It is empty by default.
-- packages.txt: Install OS-level packages needed for your project by adding them to this file. It is empty by default.
-- requirements.txt: Install Python packages needed for your project by adding them to this file. It is empty by default.
-- plugins: Add custom or community plugins for your project to this file. It is empty by default.
+**For Linux**
+
+Prerequisites:
+- A container service like Podman or Docker Engine
+
+```
+curl -sSL install.astronomer.io | sudo bash -s
+```
+**For Windows (with winget)**
+
+Prerequisites:
+- Windows Subsystem for Linux (WSL) 2 enabled
+```
+winget install -e --id Astronomer.Astro
+```
+**For Mac**
+
+Prerequisites:
+- Homebrew
+```
+brew install astro
+```
+
+For a complete explanation of installation, including details on prerequisites, installing specific versions of Astronomer, and installing Astronomer on Windows manually, please refer to the [Astronomer Documentation](https://www.astronomer.io/docs/astro/cli/install-cli).
+
+(2) Clone the repository
+```
+git clone https://github.com/atkhan13/targetdb_etl.git
+```
+## Usage
+
+To run the ELT pipeline via CLI carry out the following commands:
+
+(1) Build the project into a Docker image. This is used to build the Astro project and run it locally
+
+```
+astro dev start
+```
+By default, this will use the compose.yaml configuration file. In this project, the compose.yaml file is the original configuration file produced by Atronomer when initializing the project. To use your own configuration file (e.g., docker-compose.yaml) execute the following line:
+
+```
+astro dev start --compose-file docker-compose.yaml
+```
+
+For documentation on additional arguments with which you can run astro dev start with please refer to [this documentation](https://www.astronomer.io/docs/astro/cli/astro-dev-start)
+
+(2) Run the etl_pipeline
+```
+astro run etl_pipeline
+```
+Please note that upon building this Astro project, you will be provided with details on how to monitor the Airflow dag via the web interface. Within this web interface you can observe running instances of your workflow and monitor and schedule processes. At this point in time, the ELT pipeline does not have a scheduled run, which means you will need to specify when to run the pipeline, which can be done either from the command line using the command in step (2), or from the web interface. For details on navigating the web interface please refer to [this documentation](https://airflow.apache.org/docs/apache-airflow/2.10.5/ui.html).
+
+
+## Project Contents
+
+This Astro project contains the following files and folders:
+
+- dags: This folder contains the Python file for the ELT Airflow DAG.:
+    - `example_astronauts`: This DAG shows a simple ETL pipeline example that queries the list of astronauts currently in space from the Open Notify API and prints a statement for each astronaut. The DAG uses the TaskFlow API to define tasks in Python, and dynamic task mapping to dynamically print a statement for each astronaut. For more on how this DAG works, see our [Getting started tutorial](https://www.astronomer.io/docs/learn/get-started-with-airflow). This is a default DAG generated by Astronomer.
+    - `main`: The DAG which hosts the ELT pipeline tasks. This extracts steps from a config file and executes the extraction, loading, and transforming of these datasets onto a PostgreSQL database.
+    - `dbtProject`: Folder which hosts the DBT project. This is what is used to transform the tables within the PostgreSQL database into the format which is then ready to be queries by an API and used in the TargetDB frontend. Please refer to the DBT section to understand how this is set up.
+- Dockerfile: This file contains a versioned Astro Runtime Docker image that provides a differentiated Airflow experience which is given by default from Astronomer. It additionally contains commands to install fpocket which is used in the ETL Pipeline as well as commands to install the necessary packages to run dbt.
+- include: This folder contains additional files that help execute the extract, and load process of the pipeline:
+  - `extractManager`: Contains an abstract class which is inherited by all extract plugins
+  - `extracts`: Contains all extract plugins which are used within the pipeline to extract resources and save the raw files to a staging directory
+  - `loadManager`: Contains an abstract class which is inherited by all load plugins
+  - `loads`: Contains all load plugins which are used within the pipeline to load resources found in the staging directory onto a PostgreSQL database.
+  - `utils`: Contains additional scripts used within the pipeline:
+    - `util`: Functions used throughout the pipeline. Currently contains a function to make a directory if it does not already exist which is used to help make directories in the extract step if the resource contains multiple files.
+    - `plugin_registry`: A registry to manage all the extract and load plugins. Called in the main etl_pipeline dag, this helps instantiate the plugin specified in the configuration file and execute either the extract or load function from it.
+    - `list_features`: Script to create the list_feature table in the TargetDB database. This is a table which summarizes all of the information within TargetDB. It must be run after the transform() task in the etl_pipeline as it relies on drawing information from transformed tables in the PostgreSQL database.
+    - `target_score`: Script which scores a target. Target scoring occurs across 7 different categories, where some categories also include a quality score. This script calculates these scores and loads the data onto Postgres.
+  - `config.yaml`: Configuration file which specifies what steps will be run in the ELT Pipeline. Please refer to the Configuring ETL Steps section to understand file set-up and requirements should you want to add additional resources.
+- packages.txt: Defines OS-level packages needed for the project. It is provided by default and is currently empty.
+- requirements.txt: Contains all Python packages needed to run the project along with versions used.
+- dbt-requirements.txt: Specifies packaged needed to run dbt project.
+- plugins: Allowd you to add custom or community plugins for the project. It is provided by default and is currently empty.
 - airflow_settings.yaml: Use this local-only file to specify Airflow Connections, Variables, and Pools instead of entering them in the Airflow UI as you develop DAGs in this project.
+
+## Configuring ELT Steps
+
+Within the includes folder is a config.yaml file. This specifies what steps will be run within the ELT pipeline and contains the following general schema:
+
+```
+---
+name:
+staging_dir: str
+steps: str
+    step_name:
+        extract_type: str
+        source: str
+        load_type: str
+        destination: str
+        table_name: str
+        extract_var: Optional(str)
+        load_var: Optional(str)
+```
+
+
+
 
 Deploy Your Project Locally
 ===========================
