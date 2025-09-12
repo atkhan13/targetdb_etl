@@ -24,7 +24,27 @@ def range_list(x):
 
 class ListFeatures:
 
+    """
+    Class to calculate list of features for targets from various resources
+
+    TargetDB has a list mode in which Users can search their target of interest and receive information
+    about their target from the resources implemented in the ELT pipeline in list form. Here, we use SQL
+    statements to gather the data that was tranformed in the PostgreSQL database, format it, and merge it
+    into one large database that can then be directly used in the frontend. It is encouraged to look at the 
+    Schema for the list_feature table to understand what data has been extracted
+
+    """
+
     def __init__(self, pg_hook, logger=None):
+        """
+        Initializing the ListFeature class.
+
+        Args
+        ---
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        param logger: Optional logger instance; if not provided, a default logger is created.
+        """
         if logger is None:
             logger = logging.getLogger(__name__)
             logger.setLevel(logging.INFO)
@@ -33,6 +53,23 @@ class ListFeatures:
         self.df = pd.DataFrame()
 
     def get_features(self):
+        """
+        Get all the feature for targets from the various tables in the PostrgeSQL database
+
+        This function calls a number of other functions that help extract and format the relevant
+        data from each of the tables in the PostgreSQL database. It starts by getting all the targets 
+        in the target table which is the table that helps identify all the potential human targets and
+        the different ways to label them. In each function called, this table is then appended to with
+        the features extracted. This table is then loaded onto Potgres.
+
+        Notes
+        -----
+        - In all functions called, a left join is used to merge the dataframe created in the function to self.df dataframe.
+        This is necessary because some targets in the target table will have no data in some of the resources. Without left join
+        we would then lose these targets.
+        - Developers that want to add new resources into this ETL pipeline are also encouraged to include this information in this 
+        ListFeature class by adding an aditional function in this section to extract, format, and add their data to the dataframe
+        """
         connection = self.pg_hook.get_conn()
         cursor = connection.cursor()
         cursor.execute(
@@ -59,7 +96,7 @@ class ListFeatures:
         self.get_celline_info(cursor)
         self.get_bindindb_info(cursor)
         self.get_chembl_info(cursor)
-
+        
         self.df.to_sql('list_feature', self.pg_hook.get_sqlalchemy_engine(), if_exists='replace', index=True, index_label='list_feature_id')
         cursor.execute(
             """
@@ -68,6 +105,17 @@ class ListFeatures:
         )
         connection.close()
     def get_general_info(self, cursor):
+        """
+        Function to get data from uniprot table in Postgres
+
+        Gene categories of target, length, number of isoforms, variants, dna binds,
+        active sites, publications, and the protein families for target
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 WITH cat AS (
@@ -76,7 +124,7 @@ class ListFeatures:
                     GROUP BY target_id
                 )
 
-                SELECT u.target_id, c.gene_categories, u.length, u.num_isoforms AS num_protein_isoforms, u.num_variants AS num_protein_variants, u.num_dna_binds, u.num_active_sites, u.protein_families
+                SELECT u.target_id, c.gene_categories, u.length, u.num_isoforms AS num_protein_isoforms, u.num_variants AS num_protein_variants, u.num_dna_binds, u.num_active_sites, u.num_publications, u.protein_families
                     FROM uniprot AS u
                     FULL OUTER JOIN cat AS c
                         ON u.target_id = c.target_id
@@ -86,6 +134,19 @@ class ListFeatures:
         self.df = pd.merge(self.df, gen_data, on = 'target_id', how='left')
         print(self.df)
     def get_ot_association_info(self, cursor):
+        """
+        Function to get data from ot_association table in Postgres
+
+        Max overall score for all diseases associated to target, top 10 diseases for target as well as top disease,
+        maximum score in all different categories for evidence within Open Targets (affected pathway, animal model, 
+        genetic association, known drug, literature, RNA expression, somatic mutations), number of diseases that
+        have this max value, all the disease areas for the target and the total number of unique disease areas
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 WITH ranked_diseases AS (
@@ -231,6 +292,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, assoc_data, on = 'target_id', how='left')
         print(self.df)
     def get_gwas_info(self, cursor):
+        """
+        Function to get data from gwas table in Postgres
+
+        Total number of gwas hits with target as an upstream target, downstream target, or SNP hit,
+        as well as total number of these hits with a recorded significant pvalue
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         gwas_data = pd.DataFrame(columns = ['target_id', 'gwas_upstream_count', 'gwas_downstream_count', 'gwas_snp_count'])
         i = 0
         cursor.execute(
@@ -320,6 +392,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, gwas_data, on = 'target_id', how='left')
         print(self.df)
     def get_pathway_info(self, cursor):
+        """
+        Function to get data from pathway table in Postgres
+
+        Total number of pathways recorded for target
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
+
         cursor.execute(
             """
                 SELECT target_id, COUNT(*) AS pathway_count 
@@ -331,6 +414,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, pathway_data, on = 'target_id', how='left')
         print(self.df)
     def get_ppi_info(self, cursor):
+        """
+        Function to get data from ppi, ppi_neurodegeneration, and ppi_alzheimers tables in Postgres
+
+        The SQL statement used across these three tables are the exact same, so here we iterate through 
+        each of these table names and carry out the same statement so as to not repeat redundant code.
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         table_names = ['ppi', 'ppi_alzheimers', 'ppi_neurodegeneration']
 
         for name in table_names:
@@ -402,6 +496,18 @@ class ListFeatures:
             self.df = pd.merge(self.df, ppi_data, on = 'target_id', how='left')
             print(self.df)
     def get_mgi_info(self, cursor):
+        """
+        Function to get data from mouse_genotype table in Postgres
+
+        Total numnber of entries for a target, number of entries from homozygous models
+        resulting in normal phenotype or lethal phenotype, and number of entries from
+        heterozygous models resulting in normal or lethal phenotypes
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 WITH genotypes AS (
@@ -464,6 +570,18 @@ class ListFeatures:
         self.df = pd.merge(self.df, mgi_data, on = 'target_id', how='left')
         print(self.df)
     def get_clinical_info(self, cursor):
+        """
+        Function to get data from human_variant table in Postgres
+
+        Total number of clinical variants recorded for target, total number of variants recorded as benign,
+        risk, pathogenic, and protective.
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
+
         cursor.execute(
             """
                 WITH total AS(
@@ -516,6 +634,18 @@ class ListFeatures:
         self.df = pd.merge(self.df, clinical_data, on = 'target_id', how='left')
         print(self.df)
     def get_tissue_exp_info(self, cursor):
+        """
+        Function to get data from hpa_tissue table in Postgres
+
+        An average value for each tissue type here is extracted as well as average overall expression, 
+        standard deviation of expression, and true or false values if there is high expression in 
+        the kidnery, liver, or heart.
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
             WITH tissue_list AS(
@@ -897,6 +1027,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, tissue_data, on = 'target_id', how='left')
         print(self.df)
     def get_isoform_exp_info(self, cursor):
+        """
+        Function to get data from isoform_expression table in Postgres
+
+        Mininum and maximum expression from all the isoforms for a target is recorded here for each 
+        of the regions in the isoform_expression table
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 SELECT 
@@ -942,6 +1083,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, isoform_data, on = 'target_id', how='left')
         print(self.df)
     def get_drug_interaction_info(self, cursor):
+        """
+        Function to get data from drug_interaction table in Postgres
+
+        Total number of drug-target interactions as well as the highest interaction score and name of the drug with
+        this highest interaction score
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 WITH ranked_int AS (
@@ -966,6 +1118,19 @@ class ListFeatures:
         self.df = pd.merge(self.df, drug_data, on = 'target_id', how='left')
         print(self.df)
     def get_pdb_info(self, cursor):
+
+        """
+        Function to get data from the pdb_structure and domain_drugebility tables in Postgres
+
+        Total number of sites in domain_drugebility where the site is tractable, and where the site is druggable. 
+        These are calculated independently. The total number of pdb sites is also recorded. The proportion of sequence
+        and domains covered is also recorded.
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
 
         cursor.execute(
             """
@@ -1061,6 +1226,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, coverage_info, on = 'target_id', how = 'left')
         print(self.df)
     def get_alphafold_info(self, cursor):
+        """
+        Function to get data from structure_prediction table in Postgres
+
+        Total sequence length predicted by AlphaFold, number of predicted models within AlphaFold
+        for the target, and mean plddt score
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 SELECT 
@@ -1076,6 +1252,19 @@ class ListFeatures:
         self.df = pd.merge(self.df, alphafold_data, on = 'target_id', how='left')
         print(self.df)
     def get_pocket_info(self, cursor):
+        """
+        Function to get data from pocket_druggability table in Postgres
+
+        Average values for druggability score, score, total SASA, volume and fraction apolar as well
+        as standard deviation of the druggability score accross all pockets. We also the total number of 
+        druggable pockets (with a druggability score > 0.5) as well as the total number of distinct
+        PDBs with a druggable pocket as well
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 with avgs AS (
@@ -1126,6 +1315,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, pocket_data, on = 'target_id', how='left')
         print(self.df)
     def get_chemical_probe_info(self, cursor):
+        """
+        Function to get data from chemical_probe table in Postgres
+
+        Total number of chemical probes recorded for a target
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
+
         cursor.execute(
             """
                 SELECT target_id, COUNT(*) AS chemical_probe_count
@@ -1138,6 +1338,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, probe_info, on = 'target_id', how='left')
         print(self.df)
     def get_biomarker_info(self, cursor):
+        """
+        Function to get data from biomarker table in Postgres
+
+        Total number of records for target being used as a biomarker, along with all the different
+        types of biomarkers the target has been used as, as well as the disease context for them.
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 SELECT 
@@ -1153,6 +1364,18 @@ class ListFeatures:
         self.df = pd.merge(self.df, biomarker_info, on = 'target_id', how='left')
         print(self.df)
     def get_celline_info(self, cursor):
+        """
+        Function to get data from hpa_celline table in Postgres
+
+        Cell line with maximum expression and disease subtype in the context of samples taken
+        from central nervous system as well as cell line with maximum expression and its disease
+        subtype for all cell lines recorded
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 WITH ranked_cns AS (
@@ -1196,6 +1419,19 @@ class ListFeatures:
         self.df = pd.merge(self.df, celline_info, on = 'target_id', how='left')
         print(self.df)
     def get_bindindb_info(self, cursor):
+        """
+        Function to get data from bindingdb_bioactivity table in Postgres
+
+        Total number of bindingdb biaoctives with a recorded ki, ic50, ec50, and/or kd,
+        total number of potent bioactives (defined as having ic50, ec50, kd, or ki value <= 100), and total number 
+        of potent bioactives that also have a phase in drug discovery cycle as 2 or higher
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
+
         cursor.execute(
             """
                 WITH bindingdb AS (
@@ -1262,6 +1498,17 @@ class ListFeatures:
         self.df = pd.merge(self.df, bindingdb_info, on = 'target_id', how='left')
         print(self.df)
     def get_chembl_info(self, cursor):
+        """
+        Function to get data from chembl_bioactivity table in Postgres
+
+        Average value and standard deviation of value for bioactives in chembl, total number
+        of bioactives with moderate, good, and great selectivity
+
+        Args
+        -----
+        cursor: psycopg2.extensions.cursor
+            A standard psycopg2 cursor object used to execute SQL queries and fetch results.
+        """
         cursor.execute(
             """
                 SELECT

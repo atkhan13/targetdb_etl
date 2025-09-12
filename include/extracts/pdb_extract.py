@@ -13,9 +13,51 @@ from sh import gunzip
 
 
 class PdbExtract(BaseExtracter):
+    """
+    Extract method for PDB resource
+
+    This class defines the extraction process for PDB data. It retrieves all PDB codes
+    for humans and copies the corresponding file to the destination folder for
+    downsteam use
+
+    Notes
+    ---
+    - The current version of PdbExtract extract the files from an internal server which hosts 
+    all pdb files to avoid computational effort redownloading these files
+    - Developers that do not host these files internally must download these files (the http_extract method can be used
+    to help achieve this)
+    """
+
     def __init__(self, logger=None):
+        """
+        Initializes an AlphaFoldExtract instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
+
         super().__init__(logger)
     def extract(self, src, dst, data_name):
+        """
+        Performs extraction of PDB data.
+
+        Extraction first makes the destination folder to save PDB files to.
+        It then gets all human PDB codes and iterates through each of these codes
+        to make a copy of the '.cif' file from the internal source to the destination
+        folder. Finally, the extract methods gunzips the file for downstream uses
+
+        Args
+        ---
+        src: str
+            The source location to the internal PDB files
+        dst: Path
+            The destination as to where the extracted file(s) will be stored. Must be a folder
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+
+        """
         self._logger.info(f"Starting extraction of {data_name}.")
         self._logger.info("Multiple file extraction requires directory specification.")
         make_destination_foler(dst)
@@ -35,6 +77,16 @@ class PdbExtract(BaseExtracter):
         self._logger.info("EXTRACT OF ALL RELEVANT PDBS SUCCESSFUL")
 
     def get_human_pdbs(self):
+        """
+        A funciton to get all PDB codes for human structures
+
+        Uses the PDB API query to extract the relevant data.
+
+        Returns
+        -----
+        An array of PDB codes
+        """
+        
         url = "https://search.rcsb.org/rcsbsearch/v2/query?json"
         all_ids = []
         rows_per_page = 10000

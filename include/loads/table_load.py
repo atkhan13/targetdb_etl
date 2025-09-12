@@ -5,9 +5,37 @@ import pandas as pd
 import gc 
 
 class TableLoad(BaseLoader):
+    """
+    Load method for resources represented as a table
+    """
     def __init__(self, logger=None):
+        """
+        Initializes a TableLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """
+        Performs loading of resources represented as a table to PostreSQL database
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted files are stored
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        header: int
+            Typically 0 or None depending on if column names are inferred from first line of file or do not exist
+        """
+
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
         
         self._logger.info("Reading data in chunks and loading it into table")

@@ -5,9 +5,46 @@ import pandas as pd
 import sqlite3
 
 class ChemblLoad(BaseLoader):
+    """
+    Load method for ChEMBL resource
+
+    The ChEMBL bioactivity resource contains far too many data points to be loaded
+    directly onto Postgres. Instead, we filter for data points coming from Homo sapiens, 
+    with a confidence score > 7, and with a pchembl value > 6.5 as to only include
+    datapoints with high confidence in being active and therefore relevant to display
+
+    """
     def __init__(self, logger=None):
+        """
+        Initializes an ChemblLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """
+        Performs loading of ChEMBL data to PostgreSQL database
+
+        ChEMBL resource is a SQLite database. This method creates a query
+        which joins the relevant tables from this database and filters for 
+        the appropriate data points. Developers are encouraged to look
+        at the ChEMBL database Schema documentation to better understand
+        each of the tables referenced in this query
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted file(s) are stored. 
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        """
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
         
         self._logger.info("Reading data in")

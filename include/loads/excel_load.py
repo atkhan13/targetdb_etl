@@ -5,9 +5,35 @@ import pandas as pd
 import gc 
 
 class ExcelLoad(BaseLoader):
+    """
+    Load method for Excel data sources
+
+    """
     def __init__(self, logger=None):
+        """
+        Initializes an ExcelLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """
+        Performs loading of Excel data to PostgreSQL database
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted files are stored
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        """
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
         
         self._logger.info("Reading data and loading it into table")

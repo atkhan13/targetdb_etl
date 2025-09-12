@@ -1,6 +1,6 @@
 # Astro Runtime includes the following pre-installed providers packages: https://www.astronomer.io/docs/astro/runtime-image-architecture#provider-packages
 schema == 0.7.7
-astronomer-cosmos==1.9.0
+astronomer-cosmos==1.10.2
 # rdata==0.11.2
 scanpy==1.10.3
 # rpy2==3.5.17

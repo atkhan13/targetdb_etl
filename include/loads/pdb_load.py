@@ -12,9 +12,39 @@ import os
 
 
 class PdbLoad(BaseLoader):
+    """
+    Load method for PDB resource
+    """
+
     def __init__(self, logger=None):
+        """
+        Initializes an PdbLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """ 
+        Performs loading of PDB data to PostgreSQL database.
+
+        Loading iterates through all files in listed destination directory
+        and calls get_df function which extract relevant summary information from .cif files
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted files are stored. Must be a directory
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        """
+
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
         self._logger.info("Iterating through each PDB code and loading relevant data")
         num_pdbs = len(os.listdir(dst))
@@ -33,20 +63,23 @@ class PdbLoad(BaseLoader):
         self._logger.info("LOAD SUCCESSFUL")
     
     def get_df(self, pdb_code, pdb_file):
-        # print(pdb_code)
-        # print(pdb_file)
+        """
+        Extracts information from PDB files to be loaded into PostgreSQL database
+
+        Args
+        ---
+        pdb_code: str
+        pdb_file: str
+            Path to pdb file
+        
+        Returns
+        ---
+        Record containing information extracted from PDB file
+        """
         mmcifparser = Bio.PDB.MMCIFParser(QUIET=True)
         struct = mmcifparser.get_structure(pdb_code, pdb_file)
 
         mmcif_dict = mmcifparser._mmcif_dict
-        # print(mmcif_dict["_struct_ref.db_name"])
-        # print(mmcif_dict["_struct_ref.pdbx_db_accession"])
-        # print(mmcif_dict["_struct_ref.entity_id"])
-        # print(mmcif_dict["_struct_ref_seq.pdbx_auth_seq_align_beg"])
-        # print(mmcif_dict["_struct_ref_seq.pdbx_auth_seq_align_end"])
-        # print(mmcif_dict["_struct_ref_seq.db_align_beg"])
-        # print(mmcif_dict["_struct_ref_seq.db_align_end"])
-        # print(mmcif_dict["_struct_ref_seq.pdbx_strand_id"])
         
         ref_data = zip(
             mmcif_dict["_struct_ref.id"],
@@ -59,9 +92,6 @@ class PdbLoad(BaseLoader):
         resolution = mmcif_dict.get("_refine.ls_d_res_high", ["NA"])[0]
         resolution = None if resolution == '.' else float(resolution) if resolution != "NA" else None
 
-        # print(method)
-        # print(resolution)
-
         entity_to_uniprot = {
             entity_id: {"uniprot_id": db_code, "accession_id": db_accession, 'ref_id': ref_id}
             for ref_id, entity_id, db_name, db_code, db_accession in zip(
@@ -72,7 +102,6 @@ class PdbLoad(BaseLoader):
                 mmcif_dict["_struct_ref.pdbx_db_accession"]
             ) if db_name == "UNP"
         }
-        # print(entity_to_uniprot)
 
         # Map chain to entity
         chain_to_entity = dict(zip(
@@ -87,7 +116,7 @@ class PdbLoad(BaseLoader):
         entity_chains = defaultdict(set)
         for chain, entity in zip(auth_id, entity_id):
             entity_chains[entity].add(chain)
-        # print(entity_chains)
+
         # Entity → canonical sequence
         entity_sequences = {
             eid: seq.replace(" ", "").replace("\n", "")
@@ -106,36 +135,13 @@ class PdbLoad(BaseLoader):
             mmcif_dict["_struct_ref_seq.db_align_end"]
         ))
 
-        # print(mmcif_dict["_struct_ref_seq.ref_id"])
-        # print(mmcif_dict["_struct_ref_seq.pdbx_strand_id"])
-        # print(mmcif_dict["_struct_ref_seq.pdbx_auth_seq_align_beg"])
-        # print(mmcif_dict["_struct_ref_seq.pdbx_auth_seq_align_end"])
-        # print(mmcif_dict["_struct_ref_seq.db_align_beg"])
-        # print(mmcif_dict["_struct_ref_seq.db_align_end"])
-        # print(entity_to_uniprot)
-        # print(mmcif_dict["_atom_site.auth_asym_id"])
-        # print(mmcif_dict["_atom_site.label_entity_id"])
-        # print( mmcif_dict["_atom_site.label_asym_id"])
         records = []
         for entity_id, uniprot_info in entity_to_uniprot.items():
             len_full_seq = len(entity_sequences.get(entity_id, None))
-            # print(uniprot_info)
             start_num = []
             stop_num = []
             chains = entity_chains.get(entity_id, [])
             for r_id, chain_id, struct_start, struct_end, db_start, db_end in alignment_data:
-                # print(r_id)
-                # print(struct_start)
-                # print(struct_end)
-                # print(db_start)
-                # print(db_end)
-                # if r_id == uniprot_info["ref_id"]:
-                #     try:
-                #         if chain_id in chains:
-                #             start_num.append(int(db_start))
-                #             stop_num.append(int(db_end))
-                #     except Exception as e:
-                #         continue
                 try:
                     if chain_id in chains:
                         start_num.append(int(db_start))
@@ -156,25 +162,6 @@ class PdbLoad(BaseLoader):
                                     "start_pos": [str(start_num[0])] if len(set(start_num)) == 1 else [','.join(str(num) for num in start_num)],
                                     "stop_pos": [str(stop_num[0])] if len(set(stop_num)) == 1 else [','.join(str(num) for num in stop_num)]}
             records.append(record)
-            # if len(set(start_num)) == 1:
-            #     if len(set(stop_num)) == 1:
-            #         start = start_num[0]
-            #         stop = stop_num[0]
-            #         records = {"pdb_code": [pdb_code],
-            #                         "accession_id": [uniprot_info["accession_id"]],
-            #                         "technique": [method],
-            #                         "resolution": [resolution],
-            #                         "chain": [','.join(chains)],
-            #                         "n_residues": [len_full_seq],
-            #                         "start_pos": [start],
-            #                         "stop_pos": [stop]}
-            #         return records   
-            #     else:
-            #         self._logger.error(f"stop residue don't match between chains for pdb code {pbd_code}")
-            #         sys.exit(1)
-            # else:
-            #     self._logger.error(f"Start residues don't match between chains for pdb code {pdb_code}")
-            #     sys.exit(1)
         return records
             
 

@@ -12,9 +12,49 @@ import os
 from pathlib import Path
 
 class AnndatadirLoad(BaseLoader):
+    """
+    Load method for AnnData Objects.
+
+    Notes:
+    -----
+    - This explicitly has only been used for AnnData Objects from the Sea-AD datasets. 
+    - Developers wanting to extend this to other AnnData Objects should be aware this has not
+    been tested for robustness across different datasets
+    """
+
     def __init__(self, logger=None):
+        """
+        Initializes an AnndatadirLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """
+        Performs loading of AnnData to PostgreSQL database
+
+        AnnData objects are generally much too large to be loaded directly onto 
+        a database. Instead, we pseudobulk the data. This function assumes that the
+        destination is a folder containing h5ad files separated by donor. It
+        then iterates through each file, and carries out pseudobulking by mean
+        aggregation, grouping data by Subclass (i.e., cell type), and records
+        the donor ID. Each of these pseudobulked DataFrames are then loaded
+        onto Potgres.
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted file(s) are stored.
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        """
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
 
         num_files = len(os.listdir(dst))

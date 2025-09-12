@@ -5,9 +5,39 @@ import pandas as pd
 import sqlite3
 
 class CompoundLoad(BaseLoader):
+    """
+    Load method for ChEMBL Compounds
+
+    """
     def __init__(self, logger=None):
+        """
+        Initializes an CompoundLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """
+        Performs loading of ChEMBL Compound data to PostgreSQL database
+
+        ChEMBL resource is a SQLite database. This method creates a query to join 
+        relevant tables together related to properties of all compounds within the
+        database and loads this information onto Postgres
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted files are stored.
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        """
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
         
         self._logger.info("Reading data in")

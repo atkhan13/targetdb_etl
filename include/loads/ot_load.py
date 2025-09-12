@@ -5,9 +5,37 @@ import pandas as pd
 import os
 
 class OtLoad(BaseLoader):
+    """
+    Load method for Open Targets resource
+    """
     def __init__(self, logger=None):
+        """
+        Initializes an OtLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """
+        Performs loading of Open Targets Data to PostgreSQL database
+
+        Open Targets data is normally multiple files, so is likely to be saved to a directory. This function
+        iterates through all files in the directory, reads the parquet file and loads it so the SQL database
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted files are stored. Must be a directory
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        """
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
 
         self._logger.info("Iterating through files and loading data")

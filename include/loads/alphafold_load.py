@@ -12,9 +12,39 @@ import os
 import statistics
 
 class AlphafoldLoad(BaseLoader):
+    """
+    Load method for AlphaFold Resource
+
+    """
+
     def __init__(self, logger=None):
+        """
+        Initializes an AlphaFoldLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """
+        Performs loading of AlphaFold data to PostgreSQL database
+
+        Loading iterates through every file in the destination folder, gets
+        the metadata for the file, and loads it into the appropriate table.
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted files are stored. Must be a directory
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        """
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
         self._logger.info("Iterating through each PDB code and loading relevant data")
         alphafold_files = [file for file in os.listdir(dst) if '.pdb' in file]
@@ -32,6 +62,24 @@ class AlphafoldLoad(BaseLoader):
         self._logger.info("LOAD SUCCESSFUL")
     
     def get_metadata(self, uniprot_code, pdb_path, fragment):
+        """
+        Function to get the metadata from an AlphaFold file
+
+        Args
+        -----
+        uniprot_code: str
+            Uniprot code of target for the file
+        pdb_path: str
+            String to define the path to the path of the AlphaFold file
+        fragment: str
+            AlphaFold fragment for the uniprot code. A single uniprot code might have multiple
+            AlphaFold files as the data is separated into fragments. Here we specify the fragment.
+        
+        Returns
+        -----
+        DataFrame of metadata details
+        """
+        
         parser = PDBParser(QUIET=True)
         structure = parser.get_structure(uniprot_code, pdb_path)
         uniprot_id = []

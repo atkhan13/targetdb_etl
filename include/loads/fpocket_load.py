@@ -8,9 +8,39 @@ from pathlib import Path
 import glob
 
 class FpocketLoad(BaseLoader):
+    """
+    Load method for fpocket resource
+    """
     def __init__(self, logger=None):
+        """
+        Initializes an FpocketLoad instance
+
+        Args
+        -----
+        logger: A logger instance for capturing logs. If not provided, 
+        a default logger is created by the BaseExtracter.
+        """
         super().__init__(logger)
     def load(self, dst, pg_hook, data_name, table_name, header=0):
+        """
+        Performs loading of fpocket data to PostgreSQL database
+
+        Loading iterates through every tile in specified destination directory and
+        looks for the _info.txt extention produced from the fpocket software and
+        extract the relevant information from this file
+
+        Args
+        -----
+        dst: str
+            The destination as to where the extracted files are stored. Must be a directory
+        pg_hook: PostgresHook
+            Interacts with Postgres
+        data_name: str
+            A label identifying the step being carried out. Used for logging
+        table_name: str
+            Name of the table to load data onto in PostgreSQL database
+        """
+
         self._logger.info(f"Starting load of {data_name} to {table_name} table")
 
         for folder in os.listdir(dst):
