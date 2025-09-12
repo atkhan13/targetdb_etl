@@ -1,0 +1,3 @@
+[submodule "dags/dbtProject/targetDB_dbt"]
+	path = dags/dbtProject/targetDB_dbt
+	url = https://github.com/atkhan13/targetDB_dbt.git
