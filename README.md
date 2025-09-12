@@ -59,6 +59,11 @@ For a complete explanation of installation, including details on prerequisites, 
 ```
 git clone https://github.com/atkhan13/targetdb_etl.git
 ```
+
+(3) Navigate to your repo and add the dbt submodule
+```
+git submodule update --init --recursive
+```
 ## Usage
 
 To run the ELT pipeline via CLI carry out the following commands:
