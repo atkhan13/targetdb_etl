@@ -316,7 +316,7 @@ def elt_pipeline():
             profile_config=profile_config,
             execution_config=ExecutionConfig(dbt_executable_path='dbt'),
             render_config=RenderConfig(
-                select=["target", "domain_drugebility"],
+                exclude=["list_feature"],
             ),
             operator_args={"install_deps": True},
             default_args={"retries": 2},
