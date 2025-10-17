@@ -18,7 +18,7 @@ from cosmos import DbtTaskGroup, ProfileConfig, ProjectConfig, ExecutionConfig, 
 from cosmos.profiles import PostgresUserPasswordProfileMapping
 from urllib.request import urlretrieve
 from dotenv import load_dotenv
-
+import pandas as pd
 #To access environment variables
 load_dotenv()
 
@@ -136,6 +136,7 @@ def elt_pipeline():
         config_schema = Schema({
             "name": str,
             "staging_dir": str,
+            "schema": str,
             "steps": {
                 Optional(str): {
                     "extract_type": str,
@@ -269,6 +270,7 @@ def elt_pipeline():
                 continue
             
             dst = Path(yaml_dict.get('staging_dir') + value['destination'])#
+            schema = yaml_dict.get('schema')
             #dst =  Path('input/staging_input/' + value['destination'])
             try:
                 loader = registry.instantiate(load_name)
@@ -284,14 +286,14 @@ def elt_pipeline():
                     logger.info(f"Extraction was successfully validated!")
                     if(header_included(key)):
                         if "load_var" in value:
-                            loader.load(dst, pg_hook, key, value['table_name'], value['load_var'])
+                            loader.load(dst, pg_hook, schema, key, value['table_name'], value['load_var'])
                         else:
-                            loader.load(dst, pg_hook, key, value['table_name'])
+                            loader.load(dst, pg_hook, schema, key, value['table_name'])
                     else:
                         if "load_var" in value:
-                            loader.load(dst, pg_hook, key, value['table_name'], value['load_var'], header=None)
+                            loader.load(dst, pg_hook, schema, key, value['table_name'], value['load_var'], header=None)
                         else:
-                            loader.load(dst, pg_hook, key, value['table_name'], header=None)
+                            loader.load(dst, pg_hook, schema, key, value['table_name'], header=None)
                 else:
                     logger.info(f"Validation of extraction for {key} was unsuccessful...Moving onto next step")
                     continue
@@ -373,11 +375,19 @@ def elt_pipeline():
             operator_args={"install_deps": True},
             default_args={"retries": 2},
         )
-
+    @task
+    def check_path():
+        pg_hook = PostgresHook(postgres_conn_id='targetdb')
+        connection = pg_hook.get_conn()
+        cursor = connection.cursor()
+        cursor.execute(
+            "SHOW search_path;"
+        )
+        print(pd.DataFrame(cursor.fetchall(), columns= [i[0] for i in cursor.description]))
     #Specifies dependencies of tasks on one another    
     log_start()
     config_file = init_config()
-    make_dir_if_not_exist(config_file) >> validate_steps(config_file) >> extract(config_file) >> load(config_file) >> transform() >> list_features() >> score_targets() >> transform_list_features()
+    make_dir_if_not_exist(config_file) >> validate_steps(config_file) >> list_features()
     logger.info("ELT PIPELINE COMPLETE")
 
 #Calls elt_pipeline

@@ -32,7 +32,7 @@ class AnndatadirLoad(BaseLoader):
         a default logger is created by the BaseExtracter.
         """
         super().__init__(logger)
-    def load(self, dst, pg_hook, data_name, table_name, header=0):
+    def load(self, dst, pg_hook, schema, data_name, table_name, header=0):
         """
         Performs loading of AnnData to PostgreSQL database
 
@@ -50,6 +50,8 @@ class AnndatadirLoad(BaseLoader):
             The destination as to where the extracted file(s) are stored.
         pg_hook: PostgresHook
             Interacts with Postgres
+        schema: str
+            Name of schema in Postgres database to load table to
         data_name: str
             A label identifying the step being carried out. Used for logging
         table_name: str
@@ -82,7 +84,7 @@ class AnndatadirLoad(BaseLoader):
             pdata_matrix.reset_index(inplace=True)
             pdata_matrix["donor_id"] = [pdata.obs['Donor ID'][0] for _ in range(len(pdata_matrix.index))]
             self._logger.info(f"Loading data subset into {table_name}")
-            pdata_matrix.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), if_exists='append', index=False)
+            pdata_matrix.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), schema=schema, if_exists='append', index=False)
             adata = None
             pdata = None
             pdata_matrix = None

@@ -24,7 +24,7 @@ class ChemblLoad(BaseLoader):
         a default logger is created by the BaseExtracter.
         """
         super().__init__(logger)
-    def load(self, dst, pg_hook, data_name, table_name, header=0):
+    def load(self, dst, pg_hook, schema, data_name, table_name, header=0):
         """
         Performs loading of ChEMBL data to PostgreSQL database
 
@@ -40,6 +40,8 @@ class ChemblLoad(BaseLoader):
             The destination as to where the extracted file(s) are stored. 
         pg_hook: PostgresHook
             Interacts with Postgres
+        schema: str
+            Name of schema in Postgres database to load table to
         data_name: str
             A label identifying the step being carried out. Used for logging
         table_name: str
@@ -81,6 +83,6 @@ class ChemblLoad(BaseLoader):
         
         df = pd.read_sql_query(query, con)
         self._logger.info('Loading data into table')
-        df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), if_exists='replace', index=False, chunksize=1000)
+        df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), schema=schema, if_exists='replace', index=False, chunksize=1000)
         con.close()
         self._logger.info('LOAD SUCCESSFUL')

@@ -19,7 +19,7 @@ class UniprotLoad(BaseLoader):
         a default logger is created by the BaseExtracter.
         """
         super().__init__(logger)
-    def load(self, dst, pg_hook, data_name, table_name, header=0):
+    def load(self, dst, pg_hook, schema, data_name, table_name, header=0):
         """
         Performs loading of Uniprot data to PostgreSQL database
 
@@ -33,6 +33,8 @@ class UniprotLoad(BaseLoader):
             The destination as to where the extracted files are stored
         pg_hook: PostgresHook
             Interacts with Postgres
+        schema: str
+            Name of schema in Postgres database to load table to
         data_name: str
             A label identifying the step being carried out. Used for logging
         table_name: str
@@ -125,7 +127,7 @@ class UniprotLoad(BaseLoader):
         df['num_mutagens'] = num_mutagens
         df['num_publications'] = num_publications
         self._logger.info("Parsed information added to data. Loading data into table")
-        df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), if_exists='replace', index=False, chunksize=10000)
+        df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), schema=schema, if_exists='replace', index=False, chunksize=10000)
         #num_dna_binding = [0 if isinstance(text, float) else int(text.split(';/'))]
         self._logger.info("LOAD SUCCESSFUL")
     

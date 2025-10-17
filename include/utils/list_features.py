@@ -73,10 +73,10 @@ class ListFeatures:
         connection = self.pg_hook.get_conn()
         cursor = connection.cursor()
         cursor.execute(
-            "SELECT target_id, hgnc_id, uniprot_ids, symbol FROM target"
+            "SELECT target_id, uniprot_ids, symbol FROM target"
         )
         self.df = pd.concat([self.df, pd.DataFrame(cursor.fetchall())], ignore_index=True)
-        self.df = self.df.rename(columns={0: "target_id", 1: "hgnc_id", 2: "uniprot_id", 3: "symbol"})
+        self.df = self.df.rename(columns={0: "target_id", 1: "uniprot_id", 2: "symbol"})
         print(self.df.shape)
         self.get_general_info(cursor)
         self.get_ot_association_info(cursor)
@@ -443,13 +443,9 @@ class ListFeatures:
                     a_grouped_final AS (
                         SELECT a.target_id, a.max_miscore, a.num_interactors, STRING_AGG(DISTINCT i.symbol_b, ',') AS highest_interactors
                         FROM a_grouped AS a
-                        LEFT JOIN ppi AS i
+                        LEFT JOIN {name} AS i
                         ON a.target_id = i.target_id_a
-                        WHERE(
-                            (SELECT match[1]
-                            FROM regexp_matches(i.confidence_value, 'intact-miscore:([0-9.]+)') AS match
-                            ) = a.max_miscore
-                        )
+                        AND (regexp_match(i.confidence_value, 'intact-miscore:([0-9.]+)'))[1] = a.max_miscore
                         GROUP BY a.target_id, a.max_miscore, a.num_interactors
                     ),
 
@@ -468,13 +464,9 @@ class ListFeatures:
                     b_grouped_final AS (
                         SELECT b.target_id, b.max_miscore, b.num_interactors, STRING_AGG(DISTINCT i.symbol_a, ',') AS highest_interactors
                         FROM b_grouped AS b
-                        LEFT JOIN ppi AS i
+                        LEFT JOIN {name} AS i
                         ON b.target_id = i.target_id_b
-                        WHERE(
-                            (SELECT match[1]
-                            FROM regexp_matches(i.confidence_value, 'intact-miscore:([0-9.]+)') AS match
-                        ) = b.max_miscore
-                        )
+                        AND (regexp_match(i.confidence_value, 'intact-miscore:([0-9.]+)'))[1] = b.max_miscore
                         GROUP BY b.target_id, b.max_miscore, b.num_interactors
                     )
 
@@ -1448,27 +1440,7 @@ class ListFeatures:
                 ),
 
                 dat AS (
-                    SELECT target_id, bindingdb_ligand_name, max_phase,
-                        CASE
-                            WHEN ic50 IS NOT NULL THEN
-                            NULLIF(REGEXP_REPLACE(ic50, '^[^\d-]*', '', 'g'), '')::float
-                        ELSE NULL
-                        END AS ic50,
-                        CASE
-                            WHEN ec50 IS NOT NULL THEN
-                            NULLIF(REGEXP_REPLACE(ic50, '^[^\d-]*', '', 'g'), '')::float
-                        ELSE NULL
-                        END AS ec50,
-                        CASE
-                            WHEN ki IS NOT NULL THEN
-                            NULLIF(REGEXP_REPLACE(ic50, '^[^\d-]*', '', 'g'), '')::float
-                        ELSE NULL
-                        END AS ki,
-                        CASE
-                            WHEN kd IS NOT NULL THEN
-                            NULLIF(REGEXP_REPLACE(ic50, '^[^\d-]*', '', 'g'), '')::float
-                        ELSE NULL
-                        END AS kd
+                    SELECT target_id, bindingdb_ligand_name, max_phase, ic50, ec50, ki, kd
                     FROM bindingdb
                 ),
 

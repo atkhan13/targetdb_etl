@@ -26,7 +26,7 @@ class PdbLoad(BaseLoader):
         a default logger is created by the BaseExtracter.
         """
         super().__init__(logger)
-    def load(self, dst, pg_hook, data_name, table_name, header=0):
+    def load(self, dst, pg_hook, schema, data_name, table_name, header=0):
         """ 
         Performs loading of PDB data to PostgreSQL database.
 
@@ -39,6 +39,8 @@ class PdbLoad(BaseLoader):
             The destination as to where the extracted files are stored. Must be a directory
         pg_hook: PostgresHook
             Interacts with Postgres
+        schema: str
+            Name of schema in Postgres database to load table to
         data_name: str
             A label identifying the step being carried out. Used for logging
         table_name: str
@@ -56,7 +58,7 @@ class PdbLoad(BaseLoader):
             records = self.get_df(pdb_code, pdb_file)
             for item in records:
                 df = pd.DataFrame.from_records(item)
-                df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), if_exists='append', index=False)
+                df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), schema=shcema, if_exists='append', index=False)
             self._logger.info(f"Loaded PDB {pdb_code}")
             self._logger.info(f"{num_pdbs - i} PDBs remaining to load")
             i += 1

@@ -21,7 +21,7 @@ class FpocketLoad(BaseLoader):
         a default logger is created by the BaseExtracter.
         """
         super().__init__(logger)
-    def load(self, dst, pg_hook, data_name, table_name, header=0):
+    def load(self, dst, pg_hook, schema, data_name, table_name, header=0):
         """
         Performs loading of fpocket data to PostgreSQL database
 
@@ -35,6 +35,8 @@ class FpocketLoad(BaseLoader):
             The destination as to where the extracted files are stored. Must be a directory
         pg_hook: PostgresHook
             Interacts with Postgres
+        schema: str
+            Name of schema in Postgres database to load table to
         data_name: str
             A label identifying the step being carried out. Used for logging
         table_name: str
@@ -75,7 +77,7 @@ class FpocketLoad(BaseLoader):
                                                                         'proportion_of_polar_atoms', 'alpha_sphere_density', 
                                                                         'cent_mass_alpha_sphere_max_dist', 'flexibility'])
                             print(df)
-                            df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), if_exists='append', index=False)
+                            df.to_sql(table_name, pg_hook.get_sqlalchemy_engine(), schema=schema, if_exists='append', index=False)
                             data_line = []
                         else:
                             data_line.append(line_sep[1])

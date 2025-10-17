@@ -1,22 +1,11 @@
 ---
 name: etl-pipeline steps
 staging_dir: /usr/local/airflow/staging_input/staging_input/
+schema: targetdb_raw
 steps:
-  hgnc:
+  BindingDB:
     extract_type: http_extract
-    source: https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt
-    load_type: table_load
-    destination: hgnc_complete_set.txt
-    table_name: target_raw
-  domain drugEBIlity:
-    extract_type: http_extract
-    load_type: table_load
-    source: https://ftp.ebi.ac.uk/pub/databases/chembl/DrugEBIlity/current/domain_drugebility.txt.gz
-    destination: domain_drugebility.txt.gz
-    table_name: domain_drugebility_raw
-  ChemicalProbes:
-    extract_type: probes_extract
-    load_type: table_load
-    source: https://www.chemicalprobes.org/api/probes/tsv  
-    destination: chemical_probes.tsv
-    table_name: chemical_probe_raw
+    load_type: bindingdb_load
+    source: https://bindingdb.org/rwd/bind/downloads/BindingDB_All_202505_tsv.zip
+    destination: bindingdb.zip
+    table_name: bindingdb_raw
